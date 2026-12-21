@@ -1,0 +1,6 @@
+{
+  "name": "NEXO MUSIC FORGE",
+  "description": "Tu estudio gratuito para crear, editar, escuchar y exportar música original de todo el mundo con Web Audio API, secuenciador, piano roll y laboratorio de letras.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
