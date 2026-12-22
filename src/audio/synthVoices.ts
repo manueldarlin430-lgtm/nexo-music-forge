@@ -27,6 +27,94 @@ export const TIMBRE_OPTIONS: TimbreOption[] = [
   { id: 'acid_bass', name: 'Bajo Resonante', description: 'Con pegada para dembow, rock y electrónica.' },
 ];
 
+// --- Registro de voces activas -------------------------------------------
+// Antes, cada nota creaba nodos (envolvente, filtro, paneo...) que quedaban
+// conectados al bus para siempre. Tras unos minutos había miles de nodos
+// vivos: el navegador se frisaba, el sonido crujía (interferencia) y a
+// veces dejaba de sonar. Ahora cada voz se desconecta al terminar, se
+// puede silenciar de golpe al pausar/detener (sin colas que se solapen)
+// y hay un tope de voces simultáneas.
+interface ActiveVoice {
+  ctx: BaseAudioContext;
+  sources: AudioScheduledSourceNode[];
+  nodes: AudioNode[];
+  fade: GainNode;
+  stopped: boolean;
+}
+
+const activeVoices = new Set<ActiveVoice>();
+const MAX_ACTIVE_VOICES = 96;
+
+function stopVoice(voice: ActiveVoice): void {
+  if (voice.stopped) return;
+  voice.stopped = true;
+  const now = voice.ctx.currentTime;
+  try {
+    voice.fade.gain.cancelScheduledValues(now);
+    voice.fade.gain.setValueAtTime(voice.fade.gain.value, now);
+    voice.fade.gain.linearRampToValueAtTime(0, now + 0.04);
+  } catch {
+    // El contexto ya pudo cerrarse; no hay nada que silenciar.
+  }
+  voice.sources.forEach((source) => {
+    try {
+      source.stop(now + 0.06);
+    } catch {
+      // La fuente ya terminó.
+    }
+  });
+}
+
+/** Silencia de inmediato las voces que suenan o están programadas. */
+export function stopAllVoices(ctx?: BaseAudioContext): void {
+  Array.from(activeVoices).forEach((voice) => {
+    if (!ctx || voice.ctx === ctx) stopVoice(voice);
+  });
+}
+
+function trackVoice(
+  ctx: BaseAudioContext,
+  sources: AudioScheduledSourceNode[],
+  nodes: AudioNode[],
+  fade: GainNode
+): void {
+  const voice: ActiveVoice = { ctx, sources, nodes, fade, stopped: false };
+  let remaining = sources.length;
+  const cleanup = () => {
+    nodes.forEach((node) => {
+      try {
+        node.disconnect();
+      } catch {
+        // Ya estaba desconectado.
+      }
+    });
+    activeVoices.delete(voice);
+  };
+  if (remaining === 0) {
+    cleanup();
+    return;
+  }
+  sources.forEach((source) => {
+    source.onended = () => {
+      remaining -= 1;
+      if (remaining <= 0) cleanup();
+    };
+  });
+  // La exportación offline programa todas las voces por adelantado: no debe
+  // contar para el tope ni ser silenciada por stopAllVoices().
+  if (typeof AudioContext !== 'undefined' && ctx instanceof AudioContext) {
+    activeVoices.add(voice);
+    while (activeVoices.size > MAX_ACTIVE_VOICES) {
+      const oldest = activeVoices.values().next().value as
+        | ActiveVoice
+        | undefined;
+      if (!oldest || oldest === voice) break;
+      activeVoices.delete(oldest);
+      stopVoice(oldest);
+    }
+  }
+}
+
 export function createImpulseResponse(
   ctx: BaseAudioContext,
   duration = 1.8,
@@ -37,11 +125,16 @@ export function createImpulseResponse(
   const length = Math.floor(rate * safeDuration);
   const impulse = ctx.createBuffer(2, length, rate);
 
+  // La envolvente es igual en ambos canales: se calcula una sola vez para
+  // no bloquear el hilo principal al mover el control de reverberación.
+  const envelope = new Float32Array(length);
+  for (let i = 0; i < length; i++) {
+    envelope[i] = Math.pow(1 - i / length, decay);
+  }
   for (let ch = 0; ch < 2; ch++) {
     const channelData = impulse.getChannelData(ch);
     for (let i = 0; i < length; i++) {
-      const env = Math.pow(1 - i / length, decay);
-      channelData[i] = (Math.random() * 2 - 1) * env;
+      channelData[i] = (Math.random() * 2 - 1) * envelope[i];
     }
   }
   return impulse;
@@ -209,7 +302,9 @@ export function triggerMelodicVoice(
   const shiftedMidi = Math.max(20, Math.min(108, midi + mixer.octaveShift * 12));
   const freq = midiToFrequency(shiftedMidi);
   const safeDur = Math.max(0.06, durationSec * mixer.durationScale);
-  const attack = Math.max(0.004, mixer.attack);
+  // Ataque acotado a la nota: si superaba su duración, la envolvente
+  // quedaba fuera de orden y producía clics.
+  const attack = Math.min(safeDur * 0.5, Math.max(0.004, mixer.attack));
   const release = Math.max(0.03, mixer.release);
   const endTime = startTime + safeDur + release;
   const amp = Math.max(0.001, Math.min(0.85, velocity * mixer.volume * 0.34));
@@ -227,9 +322,11 @@ export function triggerMelodicVoice(
   const panner = ctx.createStereoPanner();
   panner.pan.setValueAtTime(Math.max(-1, Math.min(1, mixer.pan)), startTime);
 
+  const fade = ctx.createGain();
   filter.connect(env);
   env.connect(panner);
-  panner.connect(destination);
+  panner.connect(fade);
+  fade.connect(destination);
 
   const osc1 = ctx.createOscillator();
   const osc2 = ctx.createOscillator();
@@ -422,6 +519,12 @@ export function triggerMelodicVoice(
       osc1.connect(filter);
       osc1.start(startTime);
       osc1.stop(stopAt);
+      trackVoice(
+        ctx,
+        [osc1],
+        [osc1, osc2, subGain, filter, env, panner, fade],
+        fade
+      );
       return;
 
     case 'synth_lead':
@@ -441,7 +544,12 @@ export function triggerMelodicVoice(
       osc1.stop(stopAt);
       osc2.stop(stopAt);
       break;
-  }
+  trackVoice(
+    ctx,
+    [osc1, osc2],
+    [osc1, osc2, subGain, filter, env, panner, fade],
+    fade
+  );
 }
 
 export function triggerDrumVoice(
@@ -458,7 +566,9 @@ export function triggerDrumVoice(
   const safeVol = Math.max(0.001, Math.min(1, volume * (accent ? 1.18 : 0.85)));
   const panner = ctx.createStereoPanner();
   panner.pan.setValueAtTime(Math.max(-1, Math.min(1, pan)), startTime);
-  panner.connect(destination);
+  const fade = ctx.createGain();
+  panner.connect(fade);
+  fade.connect(destination);
 
   switch (voiceId) {
     case 'kick': {
@@ -467,12 +577,14 @@ export function triggerDrumVoice(
       osc.type = 'sine';
       osc.frequency.setValueAtTime(150 * pitchMultiplier, startTime);
       osc.frequency.exponentialRampToValueAtTime(44 * pitchMultiplier, startTime + 0.14);
-      gain.gain.setValueAtTime(safeVol * 0.9, startTime);
+      gain.gain.setValueAtTime(0.0001, startTime);
+      gain.gain.exponentialRampToValueAtTime(safeVol * 0.9, startTime + 0.003);
       gain.gain.exponentialRampToValueAtTime(0.0001, startTime + 0.32);
       osc.connect(gain);
       gain.connect(panner);
       osc.start(startTime);
       osc.stop(startTime + 0.35);
+      trackVoice(ctx, [osc], [osc, gain, panner, fade], fade);
       break;
     }
 
@@ -483,7 +595,8 @@ export function triggerDrumVoice(
       filter.type = 'highpass';
       filter.frequency.setValueAtTime(1100 * pitchMultiplier, startTime);
       const nGain = ctx.createGain();
-      nGain.gain.setValueAtTime(safeVol * 0.52, startTime);
+      nGain.gain.setValueAtTime(0.0001, startTime);
+      nGain.gain.exponentialRampToValueAtTime(safeVol * 0.52, startTime + 0.003);
       nGain.gain.exponentialRampToValueAtTime(0.0001, startTime + 0.18);
       noise.connect(filter);
       filter.connect(nGain);
@@ -496,12 +609,19 @@ export function triggerDrumVoice(
       osc.type = 'triangle';
       osc.frequency.setValueAtTime(190 * pitchMultiplier, startTime);
       osc.frequency.exponentialRampToValueAtTime(95 * pitchMultiplier, startTime + 0.08);
-      oGain.gain.setValueAtTime(safeVol * 0.45, startTime);
+      oGain.gain.setValueAtTime(0.0001, startTime);
+      oGain.gain.exponentialRampToValueAtTime(safeVol * 0.45, startTime + 0.003);
       oGain.gain.exponentialRampToValueAtTime(0.0001, startTime + 0.11);
       osc.connect(oGain);
       oGain.connect(panner);
       osc.start(startTime);
       osc.stop(startTime + 0.13);
+      trackVoice(
+        ctx,
+        [noise, osc],
+        [noise, filter, nGain, osc, oGain, panner, fade],
+        fade
+      );
       break;
     }
 
@@ -513,17 +633,21 @@ export function triggerDrumVoice(
       hp.frequency.setValueAtTime(6500 * pitchMultiplier, startTime);
       const gain = ctx.createGain();
       const decay = accent ? 0.11 : 0.055;
-      gain.gain.setValueAtTime(safeVol * 0.28, startTime);
+      gain.gain.setValueAtTime(0.0001, startTime);
+      gain.gain.exponentialRampToValueAtTime(safeVol * 0.28, startTime + 0.003);
       gain.gain.exponentialRampToValueAtTime(0.0001, startTime + decay);
       noise.connect(hp);
       hp.connect(gain);
       gain.connect(panner);
       noise.start(startTime);
       noise.stop(startTime + decay + 0.02);
+      trackVoice(ctx, [noise], [noise, hp, gain, panner, fade], fade);
       break;
     }
 
     case 'clap': {
+      const clapSources: AudioScheduledSourceNode[] = [];
+      const clapNodes: AudioNode[] = [panner, fade];
       [0, 0.014, 0.028].forEach((offset, idx) => {
         const noise = ctx.createBufferSource();
         noise.buffer = noiseBuffer;
@@ -533,14 +657,21 @@ export function triggerDrumVoice(
         bp.Q.setValueAtTime(1.8, startTime + offset);
         const gain = ctx.createGain();
         const peak = idx === 2 ? safeVol * 0.48 : safeVol * 0.28;
-        gain.gain.setValueAtTime(peak, startTime + offset);
-        gain.gain.exponentialRampToValueAtTime(0.0001, startTime + offset + (idx === 2 ? 0.16 : 0.04));
+        gain.gain.setValueAtTime(0.0001, startTime + offset);
+        gain.gain.exponentialRampToValueAtTime(peak, startTime + offset + 0.003);
+        gain.gain.exponentialRampToValueAtTime(
+          0.0001,
+          startTime + offset + (idx === 2 ? 0.16 : 0.04)
+        );
         noise.connect(bp);
         bp.connect(gain);
         gain.connect(panner);
         noise.start(startTime + offset);
         noise.stop(startTime + offset + 0.18);
+        clapSources.push(noise);
+        clapNodes.push(noise, bp, gain);
       });
+      trackVoice(ctx, clapSources, clapNodes, fade);
       break;
     }
 
@@ -551,12 +682,14 @@ export function triggerDrumVoice(
       osc.type = 'sine';
       osc.frequency.setValueAtTime(280 * pitchMultiplier, startTime);
       osc.frequency.exponentialRampToValueAtTime(145 * pitchMultiplier, startTime + 0.13);
-      gain.gain.setValueAtTime(safeVol * 0.62, startTime);
+      gain.gain.setValueAtTime(0.0001, startTime);
+      gain.gain.exponentialRampToValueAtTime(safeVol * 0.62, startTime + 0.003);
       gain.gain.exponentialRampToValueAtTime(0.0001, startTime + 0.19);
       osc.connect(gain);
       gain.connect(panner);
       osc.start(startTime);
       osc.stop(startTime + 0.21);
+      trackVoice(ctx, [osc], [osc, gain, panner, fade], fade);
       break;
     }
 
@@ -573,7 +706,8 @@ export function triggerDrumVoice(
       bp.type = 'bandpass';
       bp.frequency.setValueAtTime(1100 * pitchMultiplier, startTime);
       bp.Q.setValueAtTime(2.5, startTime);
-      gain.gain.setValueAtTime(safeVol * 0.34, startTime);
+      gain.gain.setValueAtTime(0.0001, startTime);
+      gain.gain.exponentialRampToValueAtTime(safeVol * 0.34, startTime + 0.003);
       gain.gain.exponentialRampToValueAtTime(0.0001, startTime + 0.09);
       osc1.connect(bp);
       osc2.connect(bp);
@@ -583,6 +717,12 @@ export function triggerDrumVoice(
       osc2.start(startTime);
       osc1.stop(startTime + 0.11);
       osc2.stop(startTime + 0.11);
+      trackVoice(
+        ctx,
+        [osc1, osc2],
+        [osc1, osc2, bp, gain, panner, fade],
+        fade
+      );
       break;
     }
   }
@@ -598,10 +738,17 @@ export function triggerMetronomeClick(
   const gain = ctx.createGain();
   osc.type = 'triangle';
   osc.frequency.setValueAtTime(isDownbeat ? 1280 : 880, startTime);
-  gain.gain.setValueAtTime(isDownbeat ? 0.24 : 0.14, startTime);
+  const fade = ctx.createGain();
+  gain.gain.setValueAtTime(0.0001, startTime);
+  gain.gain.exponentialRampToValueAtTime(
+    isDownbeat ? 0.24 : 0.14,
+    startTime + 0.003
+  );
   gain.gain.exponentialRampToValueAtTime(0.0001, startTime + 0.045);
   osc.connect(gain);
-  gain.connect(destination);
+  gain.connect(fade);
+  fade.connect(destination);
   osc.start(startTime);
   osc.stop(startTime + 0.055);
+  trackVoice(ctx, [osc], [osc, gain, fade], fade);
 }
