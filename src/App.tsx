@@ -20,7 +20,7 @@ import {
 import { getStepsPerBar } from './data/theory';
 import { Sidebar, STUDIO_MODULES } from './components/Sidebar';
 import { TransportBar } from './components/TransportBar';
-import { HomeModule } from './components/HomeModule';
+import { HomeModule } from './components/HomeModule'; import MusicIntelligence from './components/MusicIntelligence';
 import { ComposerModule } from './components/ComposerModule';
 import { RhythmModule } from './components/RhythmModule';
 import { ChordMelodyModule } from './components/ChordMelodyModule';
@@ -335,7 +335,7 @@ export default function App() {
 
         {/* Main central workspace */}
         <main className="flex-1 overflow-y-auto p-4 sm:p-6">
-          {activeModule === 'inicio' && (
+          {activeModule === 'intelligence' && (<MusicIntelligence project={activeProject} onApplyProject={(p) => { void handleImportProject(p); }} onNavigate={setActiveModule} />)} {activeModule === 'inicio' && (
             <HomeModule
               project={activeProject}
               onUpdateProject={updateActiveProject}
