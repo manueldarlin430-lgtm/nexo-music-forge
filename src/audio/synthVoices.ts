@@ -544,6 +544,7 @@ export function triggerMelodicVoice(
       osc1.stop(stopAt);
       osc2.stop(stopAt);
       break;
+  }
   trackVoice(
     ctx,
     [osc1, osc2],
