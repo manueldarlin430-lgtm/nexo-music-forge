@@ -7,7 +7,7 @@ import {
   createNoiseBuffer,
   triggerDrumVoice,
   triggerMelodicVoice,
-  triggerMetronomeClick,
+  stopAllVoices,   triggerMetronomeClick,
   type FxBusNodes,
 } from './synthVoices';
 
@@ -35,14 +35,30 @@ class StudioAudioEngine {
   private schedulerTimer: number | null = null;
   private onProgress: ((snap: TransportSnapshot) => void) | null = null;
   private onEnded: (() => void) | null = null;
+  private playRequest = 0;
+  private resumeWatcherRegistered = false;
 
   private ensureContext(): AudioContext {
     if (!this.ctx) {
       const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
       this.ctx = new AudioCtx();
     }
-    if (this.ctx.state === 'suspended') {
-      void this.ctx.resume();
+    if (this.ctx.state !== 'running') {
+      // 'suspended' o 'interrupted' (llamada, Bluetooth, iOS): sin esto el
+      // reloj de audio queda congelado y no suena nada aunque la UI diga Play.
+      void this.ctx.resume().catch(() => {});
+    }
+    if (!this.resumeWatcherRegistered) {
+      this.resumeWatcherRegistered = true;
+      const tryResume = () => {
+        if (this.isPlaying && this.ctx && this.ctx.state !== 'running') {
+          void this.ctx.resume().catch(() => {});
+        }
+      };
+      this.ctx.addEventListener('statechange', tryResume);
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden) tryResume();
+      });
     }
     if (!this.noiseBuffer) {
       this.noiseBuffer = createNoiseBuffer(this.ctx, 1.0);
@@ -53,6 +69,23 @@ class StudioAudioEngine {
       this.lastReverbDecay = this.project.effects.reverbDecay;
     }
     return this.ctx;
+  }
+
+  // Ejecuta la acción solo con el contexto corriendo. Si está suspendido,
+  // espera a que reanude: programar notas con el reloj congelado hacía que
+  // sonaran todas juntas (interferencia) cuando volvía el audio.
+  private whenRunning(action: (ctx: AudioContext) => void): void {
+    const ctx = this.ensureContext();
+    if (ctx.state === 'running') {
+      action(ctx);
+      return;
+    }
+    void ctx
+      .resume()
+      .then(() => {
+        if (ctx.state === 'running') action(ctx);
+      })
+      .catch(() => {});
   }
 
   public setCallbacks(
@@ -87,9 +120,12 @@ class StudioAudioEngine {
     const ctx = this.ensureContext();
     if (!this.fxBus) return;
     const mixer = this.project.mixer[trackId];
+    this.whenRunning(() => {
+      if (!this.fxBus) return;
     triggerMelodicVoice(ctx, this.fxBus.input, midi, ctx.currentTime + 0.005, durationSec, 0.82, {
       ...mixer,
       volume: Math.max(0.45, mixer.volume),
+    });
     });
   }
 
@@ -99,6 +135,8 @@ class StudioAudioEngine {
     if (!this.fxBus || !this.noiseBuffer) return;
     const track = this.project.drums.find((d) => d.id === voiceId);
     if (!track) return;
+    this.whenRunning(() => {
+      if (!this.fxBus || !this.noiseBuffer) return;
     triggerDrumVoice(
       ctx,
       this.fxBus.input,
@@ -109,6 +147,7 @@ class StudioAudioEngine {
       accent,
       this.noiseBuffer
     );
+    });
   }
 
   public previewChord(midis: number[], trackId: MelodicTrackId = 'chords'): void {
@@ -116,6 +155,8 @@ class StudioAudioEngine {
     const ctx = this.ensureContext();
     if (!this.fxBus) return;
     const mixer = this.project.mixer[trackId];
+    this.whenRunning(() => {
+      if (!this.fxBus) return;
     midis.forEach((midi, i) => {
       triggerMelodicVoice(
         ctx,
@@ -127,14 +168,25 @@ class StudioAudioEngine {
         { ...mixer, volume: Math.max(0.45, mixer.volume) }
       );
     });
+    });
   }
 
   public play(): void {
     if (!this.project) return;
-    const ctx = this.ensureContext();
-    if (this.isPlaying) return;
-
-    this.isPlaying = true;
+    if (this.isPlaying) {
+      // Si el contexto quedó suspendido/interrumpido, Play debe reanudarlo
+      // en vez de no hacer nada (antes parecía frisado y sin sonido).
+      if (this.ctx && this.ctx.state !== 'running') {
+        void this.ctx.resume().catch(() => {});
+      }
+      return;
+    }
+    const request = ++this.playRequest;
+    this.whenRunning((ctx) => {
+      if (request !== this.playRequest || this.isPlaying) return;
+      // Silencia colas anteriores para que no se solapen con esta pasada.
+      stopAllVoices(ctx);
+      this.isPlaying = true;
     const totalSteps = this.getTotalSteps();
     if (this.currentStep >= totalSteps) {
       this.currentStep = 0;
@@ -146,10 +198,13 @@ class StudioAudioEngine {
       window.clearInterval(this.schedulerTimer);
     }
     this.schedulerTimer = window.setInterval(() => this.scheduler(), 25);
+    });
   }
 
   public pause(): void {
+    this.playRequest += 1;
     this.isPlaying = false;
+    if (this.ctx) stopAllVoices(this.ctx);
     if (this.schedulerTimer !== null) {
       window.clearInterval(this.schedulerTimer);
       this.schedulerTimer = null;
@@ -158,7 +213,9 @@ class StudioAudioEngine {
   }
 
   public stop(): void {
+    this.playRequest += 1;
     this.isPlaying = false;
+    if (this.ctx) stopAllVoices(this.ctx);
     if (this.schedulerTimer !== null) {
       window.clearInterval(this.schedulerTimer);
       this.schedulerTimer = null;
@@ -171,6 +228,7 @@ class StudioAudioEngine {
     const totalSteps = this.getTotalSteps();
     this.currentStep = Math.max(0, Math.min(totalSteps - 1, Math.floor(step)));
     if (this.ctx && this.isPlaying) {
+      stopAllVoices(this.ctx);
       this.nextStepTime = this.ctx.currentTime + 0.04;
     }
     this.emitProgress();
@@ -194,9 +252,41 @@ class StudioAudioEngine {
 
   private scheduler(): void {
     if (!this.isPlaying || !this.ctx || !this.fxBus || !this.project) return;
+    if (this.ctx.state !== 'running') return;
+    // Si el hilo principal se frisó o la pestaña estuvo en segundo plano,
+    // nextStepTime queda muy atrás. Antes el while programaba todos los
+    // pasos perdidos de golpe: ráfaga de sonido (interferencia) y más
+    // friseo. Ahora se saltan y se sigue desde el paso que toca.
+    if (this.nextStepTime < this.ctx.currentTime - 0.25) {
+      const stepDuration = getStepDurationSeconds(
+        this.project.bpm,
+        this.project.timeSignature
+      );
+      const missed = Math.floor(
+        (this.ctx.currentTime + 0.05 - this.nextStepTime) / stepDuration
+      );
+      this.currentStep += Math.max(0, missed);
+      const totalSteps = this.getTotalSteps();
+      if (this.currentStep >= totalSteps) {
+        if (this.loop) {
+          this.currentStep %= totalSteps;
+        } else {
+          this.stop();
+          this.onEnded?.();
+          return;
+        }
+      }
+      this.nextStepTime = this.ctx.currentTime + 0.05;
+    }
     const lookahead = 0.12;
 
+    let scheduled = 0;
     while (this.nextStepTime < this.ctx.currentTime + lookahead) {
+      scheduled += 1;
+      if (scheduled > 32) {
+        this.nextStepTime = this.ctx.currentTime + 0.05;
+        break;
+      }
       const totalSteps = this.getTotalSteps();
       if (this.currentStep >= totalSteps) {
         if (this.loop) {
