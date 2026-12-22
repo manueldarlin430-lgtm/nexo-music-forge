@@ -1,6 +1,6 @@
 import {
   Home,
-  Piano,
+  Sparkles, Piano,
   Grid3x3,
   Music2,
   FileText,
@@ -29,7 +29,7 @@ export const STUDIO_MODULES: Array<{
   icon: typeof Home;
   group: 'crear' | 'estudio' | 'gestion';
 }> = [
-  { id: 'inicio', label: 'Inicio', shortDesc: 'Proyecto y género', icon: Home, group: 'crear' },
+  { id: 'inicio', label: 'Inicio', shortDesc: 'Proyecto y género', icon: Home, group: 'crear' }, { id: 'intelligence', label: 'Agente Musical', shortDesc: 'Desarmar y rearmar música', icon: Sparkles, group: 'crear' },
   { id: 'composer', label: 'Composer', shortDesc: 'Piano roll y teclado', icon: Piano, group: 'crear' },
   { id: 'rhythm', label: 'Rhythm Engine', shortDesc: 'Batería por pasos', icon: Grid3x3, group: 'crear' },
   { id: 'chords', label: 'Chord & Melody', shortDesc: 'Acordes y escalas', icon: Music2, group: 'estudio' },
