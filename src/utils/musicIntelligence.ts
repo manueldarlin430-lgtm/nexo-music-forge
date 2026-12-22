@@ -415,7 +415,7 @@ export async function analyzeAudioFile(
     return mr > 0 ? mf / mr : 1;
   };
   const timeSignature: TimeSignature = accentRatio(3) > accentRatio(4) * 1.18 && accentRatio(3) > 1.25 ? '3/4' : '4/4';
-  const beatsPerBar = timeSignature === '3/4' ? 3 : 4;
+  const beatsPerBar = timeSignature === '4/4' ? 4 : 3;
   const stepsPerBar = getStepsPerBar(timeSignature);
   const barSec = beatSec * beatsPerBar;
   const barCount = clamp(Math.floor((analyzeSec - beatOffset) / barSec), 1, 64);
@@ -560,7 +560,7 @@ export function analyzeDescription(text: string): MusicAnalysis {
   const rand = seeded(hashText(clean));
   const intervals = SCALE_DEFINITIONS[scale].intervals;
   const tonic = 69 + ((rootPc(keyRoot) - 9 + 12) % 12);
-  const barSec = (60 / bpm) * (timeSignature === '3/4' ? 3 : 4);
+  const barSec = (60 / bpm) * (timeSignature === '4/4' ? 4 : 3);
   const bars: BarAnalysis[] = Array.from({ length: 8 }, (_, bar) => {
     const chord = progression[bar % progression.length];
     const parsed = parseChordSymbol(chord);
@@ -615,7 +615,7 @@ export function analyzeDescription(text: string): MusicAnalysis {
 // ---------- Análisis del proyecto actual ----------
 export function analyzeProject(project: MusicProject): MusicAnalysis {
   const stepsPerBar = getStepsPerBar(project.timeSignature);
-  const barSec = (60 / project.bpm) * (project.timeSignature === '3/4' ? 3 : 4);
+  const barSec = (60 / project.bpm) * (project.timeSignature === '4/4' ? 4 : 3);
   const bars: BarAnalysis[] = Array.from({ length: project.bars }, (_, bar) => {
     const chord = project.chordProgression[bar % Math.max(1, project.chordProgression.length)] || 'C';
     const melody = project.notes.melody
@@ -624,7 +624,7 @@ export function analyzeProject(project: MusicProject): MusicAnalysis {
     const bassNote = project.notes.bass.find((n) => Math.floor(n.startStep / stepsPerBar) === bar);
     const drumHits = emptyDrums();
     project.drums.forEach((track) => {
-      drumHits[track.id] = track.steps.map((on, step) => (on ? step : -1)).filter((s) => s >= 0);
+      drumHits[track.id] = track.steps.map((stepObj, step) => (stepObj.active ? step : -1)).filter((s) => s >= 0);
     });
     const density = melody.length + project.notes.chords.filter((n) => Math.floor(n.startStep / stepsPerBar) === bar).length / 3;
     return {
@@ -641,7 +641,7 @@ export function analyzeProject(project: MusicProject): MusicAnalysis {
   });
   const drumPattern = emptyDrums();
   project.drums.forEach((track) => {
-    drumPattern[track.id] = track.steps.map((on, step) => (on ? step : -1)).filter((s) => s >= 0);
+    drumPattern[track.id] = track.steps.map((stepObj, step) => (stepObj.active ? step : -1)).filter((s) => s >= 0);
   });
   return {
     source: 'proyecto',
@@ -809,8 +809,8 @@ export function rebuildProject(analysis: MusicAnalysis, options: RebuildOptions)
       return {
         ...track,
         name: mode === 'fiel' ? genericNames[track.id] : genre.drumNames[track.id],
-        steps: Array.from({ length: stepsPerBar }, (_, step) => active.has(step)),
-        accents: track.accents.filter((s) => s < stepsPerBar),
+        steps: Array.from({ length: stepsPerBar }, (_, step) => ({ active: active.has(step), accent: active.has(step) && step % 4 === 0 })),
+ 
       };
     }),
     rhymingNotes: analysisSummary(analysis),
