@@ -555,7 +555,7 @@ export function analyzeDescription(text: string): MusicAnalysis {
   const timeSignature: TimeSignature = /3\/4|vals|valse/.test(lower) ? '3/4' : genre?.timeSignature ?? '4/4';
   const stepsPerBar = getStepsPerBar(timeSignature);
   const explicitChords = [...clean.matchAll(/\b([A-G](?:#|b)?(?:maj7|m7|m|7|dim|sus4)?)\b/g)].map((m) => m[1]);
-  const progression = explicitChords.length >= 2 ? explicitChords.slice(0, 8) : genre?.chordProgression ?? ['C', 'G', 'Am', 'F'];
+  const progression = explicitChords.length >= 2 ? explicitChords.slice(0, 8) : genre ? genre.chordProgression.map((c) => transposeChord(c, rootPc(keyRoot) - rootPc(genre.keyRoot))) : ['C', 'G', 'Am', 'F'];
   const energy = /suave|íntim|intim|balada|acústic|acustic/.test(lower) ? 0.38 : /fiesta|bailable|energ|fuerte|club/.test(lower) ? 0.88 : 0.64;
   const rand = seeded(hashText(clean));
   const intervals = SCALE_DEFINITIONS[scale].intervals;
