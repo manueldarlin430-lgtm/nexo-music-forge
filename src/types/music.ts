@@ -1,5 +1,6 @@
 export type ModuleId =
   | 'inicio'
+   |'intelligence'
   | 'composer'
   | 'rhythm'
   | 'chords'
