@@ -14,7 +14,7 @@ import {
   Wand2,
 } from 'lucide-react';
 import type { ModuleId, MusicProject } from '../types/music';
-import { WORLD_GENRES } from '../data/genres';
+import { WORLD_GENRES } from '../data/genres'; import PersonalAgent from './PersonalAgent';
 import {
   analysisSummary,
   analyzeAudioFile,
@@ -29,7 +29,7 @@ import {
 interface Props {
   project: MusicProject;
   onApplyProject: (project: MusicProject) => void;
-  onNavigate: (module: ModuleId) => void;
+  onNavigate: (module: ModuleId) => void; onUpdateProject: (updater: (prev: MusicProject) => MusicProject) => void; onPlayPause: () => void; isPlaying: boolean; onSave: () => void;
 }
 
 const pct = (v: number) => `${Math.round(v * 100)}%`;
@@ -59,7 +59,7 @@ function StatCard({ label, value, detail }: { label: string; value: string; deta
   );
 }
 
-export default function MusicIntelligence({ project, onApplyProject, onNavigate }: Props) {
+export default function MusicIntelligence({ project, onApplyProject, onNavigate, onUpdateProject, onPlayPause, isPlaying, onSave }: Props) {
   const [analysis, setAnalysis] = useState<MusicAnalysis | null>(null);
   const [description, setDescription] = useState('');
   const [fileName, setFileName] = useState('');
@@ -148,7 +148,7 @@ export default function MusicIntelligence({ project, onApplyProject, onNavigate 
   ];
 
   return (
-    <div className="mx-auto w-full max-w-7xl space-y-6 p-4 text-white sm:p-6 lg:p-8">
+    <div className="mx-auto w-full max-w-7xl space-y-6 p-4 text-white sm:p-6 lg:p-8"><PersonalAgent project={project} onApplyProject={onApplyProject} onNavigate={onNavigate} onUpdateProject={onUpdateProject} onPlayPause={onPlayPause} isPlaying={isPlaying} onSave={onSave} />
       <header className="overflow-hidden rounded-3xl border border-violet-400/25 bg-gradient-to-br from-violet-600/25 via-white/[0.04] to-cyan-500/15 p-6 sm:p-8">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="max-w-3xl">
