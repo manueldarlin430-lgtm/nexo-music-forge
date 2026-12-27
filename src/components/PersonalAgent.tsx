@@ -114,17 +114,17 @@ export default function PersonalAgent({ project, onApplyProject, onNavigate, onU
     const bpmMatch = t.match(/(\d{2,3})\s*bpm/); if (bpmMatch && /pon|deja|cambia/.test(t)) { n.bpm = clamp(parseInt(bpmMatch[1], 10), 40, 220); did.push(`dejé el tempo en ${n.bpm} BPM`); }
     if (/mas triste/.test(t)) { n.bpm = clamp(n.bpm - 6, 40, 220); n.scale = 'menor'; did.push('la hice más triste: un poco más lenta y en tono menor (el tono que suena melancólico)'); }
     if (/mas alegre/.test(t)) { n.bpm = clamp(n.bpm + 6, 40, 220); n.scale = 'mayor'; did.push('la hice más alegre: un poco más rápida y en tono mayor (el tono que suena claro y feliz)'); }
-    if (/mas emocion|mas fuerza|mas energia/.test(t)) { n.notes.melody = n.notes.melody.map((x) => ({ ...x, velocity: clamp(x.velocity + 0.12, 0, 1) })); n.mixer.melody = { ...next.mixer.melody, volume: clamp(n.mixer.melody.volume + 0.1, 0, 1.5) }; did.push('le puse más emoción: la melodía suena con más fuerza'); }
-    if (/quita la bateria|sin bateria|quita la percusion/.test(t)) { n.mixer.drums = { ...next.mixer.drums, muted: true }; did.push('quité la batería (percusión silenciada; la melodía no se borró)'); }
-    else if (/baja la bateria|baja la percusion/.test(t)) { n.mixer.drums = { ...next.mixer.drums, volume: clamp(n.mixer.drums.volume * 0.5, 0, 1.5) }; did.push('bajé la batería a la mitad para que se oiga la melodía'); }
-    if (/anade bateria|pon bateria|sube la bateria/.test(t)) { n.mixer.drums = { ...next.mixer.drums, muted: false, volume: clamp(Math.max(n.mixer.drums.volume, 0.8), 0, 1.5) }; did.push('puse la batería otra vez'); }
-    if (/anade piano|pon piano|con piano/.test(t) && !/quita/.test(t)) { n.mixer.melody = { ...next.mixer.melody, instrument: 'electric_piano' }; n.mixer.chords = { ...next.mixer.chords, instrument: 'electric_piano' }; did.push('añadí piano en melodía y acordes'); }
-    if (/quita el piano|sin piano/.test(t)) { n.mixer.melody = { ...next.mixer.melody, instrument: 'pluck' }; did.push('quité el piano de la melodía'); }
-    if (/anade guitarra|pon guitarra/.test(t)) { n.mixer.chords = { ...next.mixer.chords, instrument: 'nylon_guitar' }; did.push('añadí guitarra en los acordes'); }
-    if (/quita la guitarra|sin guitarra/.test(t)) { n.mixer.chords = { ...next.mixer.chords, instrument: 'electric_piano' }; did.push('quité la guitarra de los acordes'); }
-    if (/anade cuerdas|pon cuerdas/.test(t)) { n.mixer.chords = { ...next.mixer.chords, instrument: 'warm_pad' }; did.push('añadí cuerdas en los acordes'); }
-    if (/quita las cuerdas|sin cuerdas/.test(t)) { n.mixer.chords = { ...next.mixer.chords, instrument: 'electric_piano' }; did.push('quité las cuerdas de los acordes'); }
-    if (/anade trompeta|pon trompeta/.test(t)) { n.mixer.melody = { ...next.mixer.melody, instrument: 'brass' }; did.push('añadí trompeta en la melodía'); }
+    if (/mas emocion|mas fuerza|mas energia/.test(t)) { n.notes.melody = n.notes.melody.map((x) => ({ ...x, velocity: clamp(x.velocity + 0.12, 0, 1) })); n.mixer.melody = { ...n.mixer.melody, volume: clamp(n.mixer.melody.volume + 0.1, 0, 1.5) }; did.push('le puse más emoción: la melodía suena con más fuerza'); }
+    if (/quita la bateria|sin bateria|quita la percusion/.test(t)) { n.mixer.drums = { ...n.mixer.drums, muted: true }; did.push('quité la batería (percusión silenciada; la melodía no se borró)'); }
+    else if (/baja la bateria|baja la percusion/.test(t)) { n.mixer.drums = { ...n.mixer.drums, volume: clamp(n.mixer.drums.volume * 0.5, 0, 1.5) }; did.push('bajé la batería a la mitad para que se oiga la melodía'); }
+    if (/anade bateria|pon bateria|sube la bateria/.test(t)) { n.mixer.drums = { ...n.mixer.drums, muted: false, volume: clamp(Math.max(n.mixer.drums.volume, 0.8), 0, 1.5) }; did.push('puse la batería otra vez'); }
+    if (/anade piano|pon piano|con piano/.test(t) && !/quita/.test(t)) { n.mixer.melody = { ...n.mixer.melody, instrument: 'electric_piano' }; n.mixer.chords = { ...n.mixer.chords, instrument: 'electric_piano' }; did.push('añadí piano en melodía y acordes'); }
+    if (/quita el piano|sin piano/.test(t)) { n.mixer.melody = { ...n.mixer.melody, instrument: 'pluck' }; did.push('quité el piano de la melodía'); }
+    if (/anade guitarra|pon guitarra/.test(t)) { n.mixer.chords = { ...n.mixer.chords, instrument: 'nylon_guitar' }; did.push('añadí guitarra en los acordes'); }
+    if (/quita la guitarra|sin guitarra/.test(t)) { n.mixer.chords = { ...n.mixer.chords, instrument: 'electric_piano' }; did.push('quité la guitarra de los acordes'); }
+    if (/anade cuerdas|pon cuerdas/.test(t)) { n.mixer.chords = { ...n.mixer.chords, instrument: 'warm_pad' }; did.push('añadí cuerdas en los acordes'); }
+    if (/quita las cuerdas|sin cuerdas/.test(t)) { n.mixer.chords = { ...n.mixer.chords, instrument: 'electric_piano' }; did.push('quité las cuerdas de los acordes'); }
+    if (/anade trompeta|pon trompeta/.test(t)) { n.mixer.melody = { ...n.mixer.melody, instrument: 'brass' }; did.push('añadí trompeta en la melodía'); }
     if (/quita el bajo|sin bajo/.test(t)) { n.mixer.bass = { ...n.mixer.bass, muted: true }; did.push('quité el bajo (silenciado, sin borrar notas)'); }
     if (/anade bajo|pon bajo|sube el bajo/.test(t)) { n.mixer.bass = { ...n.mixer.bass, muted: false, volume: clamp(Math.max(n.mixer.bass.volume, 0.9), 0, 1.5) }; did.push('puse el bajo otra vez'); }
     if (/mas larga|alargala|extiende/.test(t)) { const nb = allowedBars.find((b) => b > n.bars); if (nb) { n.bars = nb; did.push(`la hice más larga: ahora tiene ${nb} compases`); } else did.push('ya está en lo máximo: 16 compases'); }
