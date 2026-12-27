@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ModuleId, MusicProject, NoteEvent } from '../types/music';
 import { WORLD_GENRES } from '../data/genres';
-import { applyGenrePreset, createProjectFromGenre, makeNoteId } from '../utils/projectFactory';
-import { getScaleMidiFromDegree, getStepsPerBar, getStepDurationSeconds } from '../data/theory';
+import { applyGenrePresetToProject, createProjectFromGenre } from '../utils/projectFactory';
+import { getScaleMidiFromDegree, getStepsPerBar, getStepDurationSeconds, makeNoteId } from '../data/theory';
 import { renderProjectToWav } from '../export/wav'; import { triggerDownload } from '../export/download';
 
 type Props = { project: MusicProject; onApplyProject: (project: MusicProject) => void; onNavigate: (module: ModuleId) => void; onUpdateProject: (updater: (prev: MusicProject) => MusicProject) => void; onPlayPause: () => void; isPlaying: boolean; onSave: () => void };
@@ -85,7 +85,7 @@ export default function PersonalAgent({ project, onApplyProject, onNavigate, onU
     const minMatch = t.match(/(\d+(?:[.,]\d+)?)\s*minutos?/); const secMatch = t.match(/(\d+)\s*segundos?/);
     if (minMatch) wantedSeconds = parseFloat(minMatch[1].replace(',', '.')) * 60; else if (secMatch) wantedSeconds = parseInt(secMatch[1], 10); else if (/video corto/.test(t)) wantedSeconds = 30;
     let capped = false;
-    if (wantedSeconds) { const barSeconds = getStepsPerBar(next.timeSignature) * getStepDurationSeconds(next.bpm, next.timeSignature); const needed = Math.max(2, Math.round(wantedSeconds / barSeconds)); const bars = allowedBars.find((b) => b >= needed) || 16; capped = needed > 16; next = applyGenrePreset({ ...next, bars }, found.genre.id, Date.now() % 100000, true); next = { ...next, bars, bpm: wantedBpm || next.bpm }; }
+    if (wantedSeconds) { const barSeconds = getStepsPerBar(next.timeSignature) * getStepDurationSeconds(next.bpm, next.timeSignature); const needed = Math.max(2, Math.round(wantedSeconds / barSeconds)); const bars = allowedBars.find((b) => b >= needed) || 16; capped = needed > 16; next = applyGenrePresetToProject({ ...next, bars }, found.genre.id, true); next = { ...next, bars, bpm: wantedBpm || next.bpm }; }
     next = { ...next, notes: { ...next.notes, melody: variedMelody(next, emotion) } };
     const mixer = { ...next.mixer };
     if (/piano/.test(t) || /piano/.test(norm(memoryText))) { mixer.melody = { ...mixer.melody, instrument: 'electric_piano' }; mixer.chords = { ...mixer.chords, instrument: 'electric_piano' }; }
@@ -106,7 +106,7 @@ export default function PersonalAgent({ project, onApplyProject, onNavigate, onU
   function handleChange(order: string): boolean {
     const t = norm(order); const genre = genreFor(order);
     if (/otra version|otra melodia|distinta/.test(t)) { update((p) => ({ ...p, notes: { ...p.notes, melody: variedMelody(p, emotionFor(order) || 'romántica') } }), 'Listo: compuse otra melodía distinta del mismo estilo. Los acordes, el bajo y la percusión quedaron como estaban. Toca «▶ Escuchar».'); return true; }
-    if (genre && /cambia.*genero|convierte|pasala a|ponla en|hazla/.test(t)) { update((p) => { const n = applyGenrePreset(p, genre.genre.id, Date.now() % 100000, false); return { ...n, title: p.title, bars: Math.max(p.bars, n.bars), notes: { ...n.notes, melody: p.notes.melody } }; }, `Listo: cambié el género a ${genre.label} manteniendo tu melodía. Cambiaron acordes, bajo y percusión al nuevo estilo.`); return true; }
+    if (genre && /cambia.*genero|convierte|pasala a|ponla en|hazla/.test(t)) { update((p) => { const n = applyGenrePresetToProject(p, genre.genre.id, false); return { ...n, title: p.title, bars: Math.max(p.bars, n.bars), notes: { ...n.notes, melody: p.notes.melody } }; }, `Listo: cambié el género a ${genre.label} manteniendo tu melodía. Cambiaron acordes, bajo y percusión al nuevo estilo.`); return true; }
     const did: string[] = [];
     let n: MusicProject = { ...project, mixer: { ...project.mixer }, notes: { ...project.notes } };
     if (/mas rapida|sube.*tempo|acelera/.test(t)) { n.bpm = clamp(n.bpm + 10, 40, 220); did.push(`subí el tempo a ${n.bpm} BPM (más rápida)`); }
