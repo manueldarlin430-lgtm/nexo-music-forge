@@ -19,6 +19,7 @@ import {
   triggerDownload,
 } from '../export/textExport';
 import ProtectionPanel from './ProtectionPanel';
+import ChoirPanel from './ChoirPanel';
 
 interface ExportModuleProps {
   project: MusicProject;
@@ -226,7 +227,8 @@ export function ExportModule({ project }: ExportModuleProps) {
           </div>
         )}
       </section>
-<ProtectionPanel project={project} loops={loops} includedTracks={includeTracks} />
+<ChoirPanel />
+      <ProtectionPanel project={project} loops={loops} includedTracks={includeTracks} />
       
       {/* Secondary Exports */}
       <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
