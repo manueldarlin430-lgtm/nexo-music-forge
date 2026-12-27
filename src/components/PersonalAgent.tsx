@@ -3,7 +3,7 @@ import type { ModuleId, MusicProject, NoteEvent } from '../types/music';
 import { WORLD_GENRES } from '../data/genres';
 import { applyGenrePresetToProject, createProjectFromGenre } from '../utils/projectFactory';
 import { getScaleMidiFromDegree, getStepsPerBar, getStepDurationSeconds, makeNoteId } from '../data/theory';
-import { renderProjectToWav } from '../export/wav'; import { triggerDownload } from '../export/download';
+import { renderProjectToWav } from '../audio/offlineExport'; import { triggerDownload } from '../export/textExport';
 
 type Props = { project: MusicProject; onApplyProject: (project: MusicProject) => void; onNavigate: (module: ModuleId) => void; onUpdateProject: (updater: (prev: MusicProject) => MusicProject) => void; onPlayPause: () => void; isPlaying: boolean; onSave: () => void };
 type Msg = { from: 'tu' | 'agente'; text: string };
