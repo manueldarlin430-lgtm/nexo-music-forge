@@ -17,6 +17,7 @@ import {
   safeFileName,
   triggerDownload,
 } from '../export/textExport';
+import ProtectionPanel from './ProtectionPanel';
 
 interface LibraryModuleProps {
   projects: MusicProject[];
@@ -142,7 +143,8 @@ export function LibraryModule({
           {importError}
         </div>
       )}
-
+<ProtectionPanel project={projects.find(p => p.id === activeProjectId) || projects[0]} />
+      
       {/* Search */}
       <div className="relative max-w-md">
         <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
