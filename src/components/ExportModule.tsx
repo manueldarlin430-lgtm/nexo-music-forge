@@ -18,6 +18,7 @@ import {
   safeFileName,
   triggerDownload,
 } from '../export/textExport';
+import ProtectionPanel from './ProtectionPanel';
 
 interface ExportModuleProps {
   project: MusicProject;
@@ -225,7 +226,8 @@ export function ExportModule({ project }: ExportModuleProps) {
           </div>
         )}
       </section>
-
+<ProtectionPanel project={project} loops={loops} includedTracks={includeTracks} />
+      
       {/* Secondary Exports */}
       <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
         <div className="flex flex-col justify-between rounded-xl border border-[#1F2B46] bg-[#0E1525] p-5">
