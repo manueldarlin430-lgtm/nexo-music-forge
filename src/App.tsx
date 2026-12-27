@@ -335,7 +335,7 @@ export default function App() {
 
         {/* Main central workspace */}
         <main className="flex-1 overflow-y-auto p-4 sm:p-6">
-          {activeModule === 'intelligence' && (<MusicIntelligence project={activeProject} onApplyProject={(p) => { void handleImportProject(p); }} onNavigate={setActiveModule} />)} {activeModule === 'inicio' && (
+          {activeModule === 'intelligence' && (<MusicIntelligence project={activeProject} onApplyProject={(p) => { void handleImportProject(p); }} onNavigate={setActiveModule} onUpdateProject={updateActiveProject} onPlayPause={handlePlayPause} isPlaying={transport.isPlaying} onSave={handleManualSave} />)} {activeModule === 'inicio' && (<div className="mx-auto w-full max-w-7xl p-4 pb-0 sm:p-6 sm:pb-0 lg:p-8 lg:pb-0"><button type="button" onClick={() => setActiveModule('intelligence')} className="w-full rounded-2xl bg-fuchsia-600 px-6 py-5 text-left text-white shadow-lg hover:bg-fuchsia-500"><span className="block text-2xl font-bold">🎼 Mi agente compositor</span><span className="mt-1 block text-base text-fuchsia-100">Dile qué música quieres que te componga: bachata, merengue, cristiana, música para tu video…</span></button></div>)} {activeModule === 'inicio' && (
             <HomeModule
               project={activeProject}
               onUpdateProject={updateActiveProject}
