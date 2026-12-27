@@ -150,7 +150,7 @@ export default function PersonalAgent({ project, onApplyProject, onNavigate, onU
     const isQuestion = /^(que|como|cual|cuando|donde|por que|ensename|explicame)/.test(t) || order.includes('?');
     const know = knowledge(order);
     if (know && (isQuestion || /ensena|explica/.test(t))) { say(know + ' (Cerebro de tu app)'); return; }
-    if (handleChange(order)) return;
+    if (!/cambia|convierte/.test(t) && /compon|crea|hazme|haz|quiero|ponme|musica para|una bachata|un merengue|una salsa|un regueton|musica cristiana/.test(t)) { compose(order); return; } if (handleChange(order)) return;
     if (/compon|crea|hazme|haz|quiero|ponme|musica para|una bachata|un merengue|una salsa|un regueton|musica cristiana/.test(t)) { compose(order); return; }
     if (know) { say(know + ' (Cerebro de tu app)'); return; }
     say('Te entiendo en parte. Puedo componer música, cambiar la que tienes (más triste, más rápida, quita la batería…), enseñarte acordes y ritmo, hacerte una letra y guiarte en la app. Prueba: «Compónme una bachata triste con piano» o «¿Qué acordes lleva una salsa?» (Cerebro de tu app)');
