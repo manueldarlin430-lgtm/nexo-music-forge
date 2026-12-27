@@ -1,10 +1,10 @@
 import { useState } from 'react';
 import type { MusicProject, TrackId } from '../types/music';
-import { TRACK_LABELS } from '../types/music';
-import { renderProjectToWav } from '../audio/wavExport';
-import { downloadBlob, safeFileName } from '../export/download';
+import { renderProjectToWav } from '../audio/offlineExport';
+import { safeFileName, triggerDownload } from '../export/textExport';
 
 const AUTHOR_KEY = 'nexo-nombre-autor';
+const TRACK_LABELS: Record<string, string> = { melody: 'Melodía', chords: 'Acordes', bass: 'Bajo' };
 
 interface Props {
   project?: MusicProject | null;
@@ -91,7 +91,10 @@ function fmtDuration(seconds: number): string {
 
 export default function ProtectionPanel({ project, loops = 1, includedTracks }: Props) {
   const [author, setAuthor] = useState(() => {
-    try { return localStorage.getItem(AUTHOR_KEY) || ''; } catch { return ''; }
+    try {
+      const saved = localStorage.getItem(AUTHOR_KEY);
+      return saved === null ? 'Darlin' : saved;
+    } catch { return 'Darlin'; }
   });
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState('');
@@ -101,10 +104,7 @@ export default function ProtectionPanel({ project, loops = 1, includedTracks }: 
 
   const saveAuthor = (value: string) => {
     setAuthor(value);
-    try {
-      if (value.trim()) localStorage.setItem(AUTHOR_KEY, value);
-      else localStorage.removeItem(AUTHOR_KEY);
-    } catch { /* el nombre solo vive en este aparato */ }
+    try { localStorage.setItem(AUTHOR_KEY, value); } catch { /* el nombre solo vive en este aparato */ }
   };
 
   const downloadPackage = async () => {
@@ -125,10 +125,10 @@ export default function ProtectionPanel({ project, loops = 1, includedTracks }: 
       const jsonBytes = new TextEncoder().encode(jsonText);
       const wavHash = await sha256(wavBytes);
       const jsonHash = await sha256(jsonBytes);
-      const base = safeFileName(project.title || 'mi-musica');
+      const base = safeFileName(project.title || 'mi-musica', 'wav').replace(/\.wav$/, '');
       const genre = project.genreLabel || project.customGenre || project.genreId || 'Sin género';
       const trackLines = (Object.keys(project.notes || {}) as Array<keyof typeof project.notes>).map((track) => {
-        const label = TRACK_LABELS[track as TrackId] || String(track);
+        const label = TRACK_LABELS[String(track)] || String(track);
         return '- ' + label + ': ' + (project.notes[track]?.length || 0) + ' notas';
       });
       const drumCount = (project.drums || []).reduce((sum, d) => sum + (d.steps ? d.steps.filter(Boolean).length : 0), 0);
@@ -186,7 +186,7 @@ export default function ProtectionPanel({ project, loops = 1, includedTracks }: 
       ], now);
       const datePart = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0') + '-' + String(now.getDate()).padStart(2, '0');
       const fileName = 'proteccion-' + base + '-' + datePart + '.zip';
-      downloadBlob(zip, fileName);
+      triggerDownload(zip, fileName);
       setStatus('Listo: se descargó ' + fileName + ' (' + Math.round(zip.size / 1024) + ' KB) con tu WAV, tu proyecto y los tres textos.' + (name ? '' : ' Cuando puedas, escribe tu nombre de autor arriba y vuelve a descargarlo.'));
     } catch {
       setError('No se pudo crear el paquete. Revisa que la música tenga notas y vuelve a tocar el botón.');
@@ -212,7 +212,7 @@ export default function ProtectionPanel({ project, loops = 1, includedTracks }: 
         autoComplete="off"
         className="mt-1 w-full rounded-lg border border-[#1F2B46] bg-[#0E1525] px-3.5 py-2.5 text-base text-white placeholder-slate-500 focus:border-teal-400 focus:outline-none"
       />
-      <p className="mt-1 text-xs leading-relaxed text-slate-400">Se guarda solo en este aparato y sale en tu certificado y en el aviso para tus videos.</p>
+      <p className="mt-1 text-xs leading-relaxed text-slate-400">Se guarda solo en este aparato y sale en tu certificado y en el aviso para tus videos. Puedes cambiarlo cuando quieras.</p>
       {!author.trim() && (
         <p className="mt-2 text-sm text-amber-200">Si lo dejas vacío, el paquete igual se descarga, pero dirá: Autor: (escribe tu nombre en la app).</p>
       )}
