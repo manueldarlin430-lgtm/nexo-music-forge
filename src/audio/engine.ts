@@ -10,6 +10,7 @@ import {
   stopAllVoices,   triggerMetronomeClick,
   type FxBusNodes,
 } from './synthVoices';
+import { triggerChoirForStep } from './choir';
 
 export interface TransportSnapshot {
   isPlaying: boolean;
@@ -315,7 +316,7 @@ class StudioAudioEngine {
 
     const stepsPerBar = getStepsPerBar(project.timeSignature);
     const stepDuration = getStepDurationSeconds(project.bpm, project.timeSignature);
-    const stepInBar = stepIndex % stepsPerBar;
+    const stepInBar = stepIndex % stepsPerBar;    triggerChoirForStep(this.ctx, this.fxBus.input, project, stepIndex, time, stepDuration);
 
     // Metronome
     if (this.metronome) {
