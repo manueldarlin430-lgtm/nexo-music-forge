@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Trash2, Eye, Plus, Minus } from 'lucide-react';
 import type { MelodicTrackId, MusicProject, NoteEvent } from '../types/music';
 import {
-  getStepsPerBar,
+  getStepsPerBar,  getStepDurationSeconds,
   isBlackKey,
   isMidiInScale,
   makeNoteId,
@@ -61,7 +61,7 @@ export function ComposerModule({
   const [showGhostNotes, setShowGhostNotes] = useState(true);
   const [defaultDuration, setDefaultDuration] = useState(1);
   const [pianoOctave, setPianoOctave] = useState(4);
-  const [pressedMidi, setPressedMidi] = useState<number | null>(null);
+  const [pressedMidi, setPressedMidi] = useState<number | null>(null); const [isRecordingPiano, setIsRecordingPiano] = useState(false); const [recordedCount, setRecordedCount] = useState(0); const [recordingMessage, setRecordingMessage] = useState(''); const [lastRecordingIds, setLastRecordingIds] = useState<string[]>([]); const recordingRef = useRef<{ startMs: number; startStep: number; stepSeconds: number; stepsPerBar: number; prevBars: number; saved: number; excluded: number; ids: string[] } | null>(null); const activeRecNotesRef = useRef(new Map<string, { midi: number; startMs: number }>());
   const [selectedNoteId, setSelectedNoteId] = useState<string | null>(null);
 
   const dragRef = useRef<DragState | null>(null);
@@ -128,10 +128,10 @@ export function ComposerModule({
       if (mapping) {
         const midi = (pianoOctave + 1) * 12 + mapping.offset;
         setPressedMidi(midi);
-        audioEngine.previewNote(activeTrack, midi, 0.45);
+        beginRecordedNote(`key-${e.key.toLowerCase()}`, midi); audioEngine.previewNote(activeTrack, midi, 0.45);
       }
     };
-    const onKeyUp = () => setPressedMidi(null);
+    const onKeyUp = (e: KeyboardEvent) => { finishRecordedNote(`key-${e.key.toLowerCase()}`); setPressedMidi(null); };
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
     return () => {
@@ -622,7 +622,7 @@ export function ComposerModule({
           </div>
         </div>
 
-        <div className="overflow-x-auto pb-1">
+        <div className="mb-3 flex flex-col gap-2"><button type="button" onClick={togglePianoRecording} className={isRecordingPiano ? 'w-full rounded-xl bg-rose-600 px-5 py-4 text-lg font-bold text-white hover:bg-rose-500' : 'w-full rounded-xl bg-rose-500 px-5 py-4 text-lg font-bold text-white hover:bg-rose-400'}>{isRecordingPiano ? '■ Detener grabación' : '● Grabar piano'}</button>{isRecordingPiano && (<p className="rounded-lg border border-rose-500/40 bg-rose-500/10 px-3 py-2 text-sm text-rose-100">Grabando… toca el piano · {recordedCount} notas grabadas · Se añaden a Melodía desde el compás {clampedBar + 1}, ordenadas al ritmo de {project.bpm} BPM. Si te pasas de compases, extiendo el proyecto hasta 16 compases y te aviso si alguna nota queda fuera.</p>)}{!isRecordingPiano && recordingMessage && (<div className="flex flex-wrap items-center gap-2 rounded-lg border border-teal-500/40 bg-teal-500/10 px-3 py-2 text-sm text-teal-100"><p className="flex-1">{recordingMessage}</p>{lastRecordingIds.length > 0 && (<button type="button" onClick={undoLastRecording} className="rounded-lg border border-teal-400/50 px-3 py-2 font-semibold text-teal-100 hover:bg-teal-500/20">Deshacer grabación</button>)}</div>)}</div><div className="overflow-x-auto pb-1">
           <div className="relative flex h-32 min-w-[600px] select-none overflow-hidden rounded-lg border border-[#1F2B46] bg-[#070B14]">
             {whiteKeys.map((midi) => {
               const pressed = pressedMidi === midi;
@@ -631,12 +631,12 @@ export function ComposerModule({
                 <button
                   key={midi}
                   type="button"
-                  onPointerDown={() => {
+                  onPointerDown={(e) => { beginRecordedNote(`pointer-${e.pointerId}`, midi);
                     setPressedMidi(midi);
                     audioEngine.previewNote(activeTrack, midi, 0.55);
                   }}
-                  onPointerUp={() => setPressedMidi(null)}
-                  onPointerLeave={() => setPressedMidi(null)}
+                  onPointerUp={(e) => { finishRecordedNote(`pointer-${e.pointerId}`); setPressedMidi(null); }} onPointerCancel={(e) => { finishRecordedNote(`pointer-${e.pointerId}`); setPressedMidi(null); }}
+                  onPointerLeave={(e) => { if (e.pointerType === 'mouse') { finishRecordedNote(`pointer-${e.pointerId}`); setPressedMidi(null); } }}
                   className={`relative flex flex-1 flex-col items-center justify-end border-r border-slate-300/60 pb-2 text-[10px] font-semibold transition-colors last:border-r-0 ${
                     pressed
                       ? 'bg-teal-300 text-slate-950'
@@ -666,11 +666,11 @@ export function ComposerModule({
                         type="button"
                         onPointerDown={(e) => {
                           e.stopPropagation();
-                          setPressedMidi(nextMidi);
+                          beginRecordedNote(`pointer-${e.pointerId}`, nextMidi); setPressedMidi(nextMidi);
                           audioEngine.previewNote(activeTrack, nextMidi, 0.55);
                         }}
-                        onPointerUp={() => setPressedMidi(null)}
-                        onPointerLeave={() => setPressedMidi(null)}
+                        onPointerUp={(e) => { finishRecordedNote(`pointer-${e.pointerId}`); setPressedMidi(null); }} onPointerCancel={(e) => { finishRecordedNote(`pointer-${e.pointerId}`); setPressedMidi(null); }}
+                        onPointerLeave={(e) => { if (e.pointerType === 'mouse') { finishRecordedNote(`pointer-${e.pointerId}`); setPressedMidi(null); } }}
                         className={`pointer-events-auto absolute right-[-30%] top-0 z-10 h-full w-[60%] rounded-b-md border border-slate-950 transition-colors ${
                           pressed
                             ? 'bg-violet-500'
