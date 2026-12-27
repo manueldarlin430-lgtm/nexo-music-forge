@@ -6,6 +6,7 @@ import {
   triggerDrumVoice,
   triggerMelodicVoice,
 } from './synthVoices';
+import { scheduleChoirOffline } from './choir';
 
 function audioBufferToWavBlob(buffer: AudioBuffer): Blob {
   const numChannels = buffer.numberOfChannels;
@@ -136,6 +137,7 @@ export async function renderProjectToWav(
     }
   }
 
+scheduleChoirOffline(offlineCtx, fxBus.input, project, stepDuration, cycleSteps, loops);
   const rendered = await offlineCtx.startRendering();
   const blob = audioBufferToWavBlob(rendered);
   return { blob, durationSeconds };
