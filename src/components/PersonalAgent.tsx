@@ -88,12 +88,12 @@ export default function PersonalAgent({ project, onApplyProject, onNavigate, onU
     if (wantedSeconds) { const barSeconds = getStepsPerBar(next.timeSignature) * getStepDurationSeconds(next.bpm, next.timeSignature); const needed = Math.max(2, Math.round(wantedSeconds / barSeconds)); const bars = allowedBars.find((b) => b >= needed) || 16; capped = needed > 16; next = applyGenrePresetToProject({ ...next, bars }, found.genre.id, true); next = { ...next, bars, bpm: wantedBpm || next.bpm }; }
     next = { ...next, notes: { ...next.notes, melody: variedMelody(next, emotion) } };
     const mixer = { ...next.mixer };
-    if (/piano/.test(t) || /piano/.test(norm(memoryText))) { mixer.melody = { ...mixer.melody, instrument: 'electric_piano' }; mixer.chords = { ...mixer.chords, instrument: 'electric_piano' }; }
-    if (/guitarra/.test(t)) mixer.chords = { ...mixer.chords, instrument: 'nylon_guitar' };
-    if (/cuerdas|violin/.test(t)) mixer.chords = { ...mixer.chords, instrument: 'warm_pad' };
-    if (/trompeta/.test(t)) mixer.melody = { ...mixer.melody, instrument: 'brass' };
+    if (/piano/.test(t) || /piano/.test(norm(memoryText))) { mixer.melody = { ...n.mixer.melody, instrument: 'electric_piano' }; mixer.chords = { ...n.mixer.chords, instrument: 'electric_piano' }; }
+    if (/guitarra/.test(t)) mixer.chords = { ...n.mixer.chords, instrument: 'nylon_guitar' };
+    if (/cuerdas|violin/.test(t)) mixer.chords = { ...n.mixer.chords, instrument: 'warm_pad' };
+    if (/trompeta/.test(t)) mixer.melody = { ...n.mixer.melody, instrument: 'brass' };
     if (/sin bateria|sin percusion|no bateria/.test(t)) mixer.drums = { ...mixer.drums, muted: true };
-    if (found.label.includes('Cristiana') && emotion === 'tranquila') { instruments.melody = 'piano'; if (!/guitarra/.test(t)) mixer.chords = { ...mixer.chords, instrument: 'warm_pad' }; }
+    if (found.label.includes('Cristiana') && emotion === 'tranquila') { instruments.melody = 'piano'; if (!/guitarra/.test(t)) mixer.chords = { ...n.mixer.chords, instrument: 'warm_pad' }; }
     const title = `${found.label} ${emotion}`.replace(/\s+/g, ' ').trim();
     next = { ...next, title: title.charAt(0).toUpperCase() + title.slice(1), mixer, updatedAt: new Date().toISOString() };
     const secs = Math.round(durationSeconds(next));
@@ -120,11 +120,11 @@ export default function PersonalAgent({ project, onApplyProject, onNavigate, onU
     if (/anade bateria|pon bateria|sube la bateria/.test(t)) { n.mixer.drums = { ...n.mixer.drums, muted: false, volume: clamp(Math.max(n.mixer.drums.volume, 0.8), 0, 1.5) }; did.push('puse la batería otra vez'); }
     if (/anade piano|pon piano|con piano/.test(t) && !/quita/.test(t)) { n.mixer.melody = { ...n.mixer.melody, instrument: 'electric_piano' }; n.mixer.chords = { ...n.mixer.chords, instrument: 'electric_piano' }; did.push('añadí piano en melodía y acordes'); }
     if (/quita el piano|sin piano/.test(t)) { n.mixer.melody = { ...n.mixer.melody, instrument: 'pluck' }; did.push('quité el piano de la melodía'); }
-    if (/anade guitarra|pon guitarra/.test(t)) { n.mixer.chords = { ...mixer.chords, instrument: 'nylon_guitar' }; did.push('añadí guitarra en los acordes'); }
+    if (/anade guitarra|pon guitarra/.test(t)) { n.mixer.chords = { ...n.mixer.chords, instrument: 'nylon_guitar' }; did.push('añadí guitarra en los acordes'); }
     if (/quita la guitarra|sin guitarra/.test(t)) { n.mixer.chords = { ...n.mixer.chords, instrument: 'electric_piano' }; did.push('quité la guitarra de los acordes'); }
-    if (/anade cuerdas|pon cuerdas/.test(t)) { n.mixer.chords = { ...mixer.chords, instrument: 'warm_pad' }; did.push('añadí cuerdas en los acordes'); }
+    if (/anade cuerdas|pon cuerdas/.test(t)) { n.mixer.chords = { ...n.mixer.chords, instrument: 'warm_pad' }; did.push('añadí cuerdas en los acordes'); }
     if (/quita las cuerdas|sin cuerdas/.test(t)) { n.mixer.chords = { ...n.mixer.chords, instrument: 'electric_piano' }; did.push('quité las cuerdas de los acordes'); }
-    if (/anade trompeta|pon trompeta/.test(t)) { n.mixer.melody = { ...mixer.melody, instrument: 'brass' }; did.push('añadí trompeta en la melodía'); }
+    if (/anade trompeta|pon trompeta/.test(t)) { n.mixer.melody = { ...n.mixer.melody, instrument: 'brass' }; did.push('añadí trompeta en la melodía'); }
     if (/quita el bajo|sin bajo/.test(t)) { n.mixer.bass = { ...n.mixer.bass, muted: true }; did.push('quité el bajo (silenciado, sin borrar notas)'); }
     if (/anade bajo|pon bajo|sube el bajo/.test(t)) { n.mixer.bass = { ...n.mixer.bass, muted: false, volume: clamp(Math.max(n.mixer.bass.volume, 0.9), 0, 1.5) }; did.push('puse el bajo otra vez'); }
     if (/mas larga|alargala|extiende/.test(t)) { const nb = allowedBars.find((b) => b > n.bars); if (nb) { n.bars = nb; did.push(`la hice más larga: ahora tiene ${nb} compases`); } else did.push('ya está en lo máximo: 16 compases'); }
@@ -140,11 +140,7 @@ export default function PersonalAgent({ project, onApplyProject, onNavigate, onU
   function makeLyrics(order: string) {
     const t = norm(order); const theme = /cristian|dios|adoracion/.test(t) ? 'cristiana de amor' : /triste/.test(t) ? 'triste' : /video|velas/.test(t) ? 'para tu video' : 'de amor';
     const lyric = theme.includes('cristiana') ? '[Verso]\nTu amor me levanta en la mañana,\ntu luz me acompaña al caminar.\nCuando el corazón se siente débil,\ntu gracia me vuelve a abrazar.\n\n[Coro]\nTe amo, Señor, con todo mi ser,\ntu amor nunca deja de arder.\nEn tu presencia quiero vivir,\ny tu nombre siempre bendecir.' : '[Verso]\nBajo la luz de esta noche clara,\nmi corazón te vuelve a buscar.\nCada recuerdo que llevo dentro\nme hace soñar con regresar.\n\n[Coro]\nQuédate un poco más,\nno dejes que se apague esta luz.\nMi canción nace de tu mirada\ny mi camino vuelve a tu cruz.';
-    update((p) => ({ ...p, lyrics: lyric.split('
-
-').map((part, i) => ({ id: 'agente-' + i + '-' + Date.now(), type: i === 0 ? 'verso' as const : 'coro' as const, label: i === 0 ? 'Verso' : 'Coro', text: part.split('
-').filter((l) => l && !l.startsWith('[')).join('
-') })) }), `Te preparé una letra original ${theme} en Lyric Lab. Ábrela con el botón «Abrir Lyric Lab». Recuerda: el WAV es la música/base, no una voz cantando.`);
+    update((p) => ({ ...p, lyrics: lyric.split(String.fromCharCode(10)+String.fromCharCode(10)).map((part, i) => ({ id: 'agente-' + i + '-' + Date.now(), type: i === 0 ? 'verso' as const : 'coro' as const, label: i === 0 ? 'Verso' : 'Coro', text: part.split(String.fromCharCode(10)).filter((l) => l && !l.startsWith('[')).join(String.fromCharCode(10)) })) }), `Te preparé una letra original ${theme} en Lyric Lab. Ábrela con el botón «Abrir Lyric Lab». Recuerda: el WAV es la música/base, no una voz cantando.`);
   }
   function handle(orderRaw: string) {
     const order = orderRaw.trim(); if (!order) return; ask(order); setInput(''); const t = norm(order);
